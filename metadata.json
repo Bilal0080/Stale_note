@@ -1,0 +1,8 @@
+{
+  "name": "SlateNote",
+  "description": "Hybrid on-device and cloud AI research notebook built with Firebase AI Logic, App Check, Remote Config, Authentication, and Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

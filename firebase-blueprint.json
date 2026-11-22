@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace owner profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "prefer_on_device",
+            "only_on_device",
+            "prefer_in_cloud",
+            "only_in_cloud"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "preferredMode", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A user-owned note or document processed through Firebase AI Logic hybrid inference.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "content": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100000
+        },
+        "folder": {
+          "type": "string",
+          "enum": ["Research", "Meeting", "Personal", "Technical"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "actionItems": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "lastInferenceSource": {
+          "type": "string",
+          "enum": ["on_device", "in_cloud", "none"]
+        },
+        "lastInferenceMode": {
+          "type": "string",
+          "enum": [
+            "prefer_on_device",
+            "only_on_device",
+            "prefer_in_cloud",
+            "only_in_cloud",
+            "none"
+          ]
+        },
+        "lastLatencyMs": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "content",
+        "folder",
+        "lastInferenceSource",
+        "lastInferenceMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InferenceLog": {
+      "title": "InferenceLog",
+      "description": "Audit record of a Firebase AI Logic hybrid inference execution.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "noteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "noteTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "taskType": {
+          "type": "string",
+          "enum": ["summarize", "actions", "rewrite", "ask"]
+        },
+        "requestedMode": {
+          "type": "string",
+          "enum": [
+            "prefer_on_device",
+            "only_on_device",
+            "prefer_in_cloud",
+            "only_in_cloud"
+          ]
+        },
+        "actualSource": {
+          "type": "string",
+          "enum": ["on_device", "in_cloud"]
+        },
+        "modelName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "latencyMs": {
+          "type": "number"
+        },
+        "charCount": {
+          "type": "number"
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "noteId",
+        "noteTitle",
+        "taskType",
+        "requestedMode",
+        "actualSource",
+        "modelName",
+        "latencyMs",
+        "charCount",
+        "offline",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and hybrid inference preferences, isolated to the document owner."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User-owned documents and notes with AI summaries and execution metadata."
+    },
+    "/inferenceLogs/{logId}": {
+      "schema": { "$ref": "#/entities/InferenceLog" },
+      "description": "Append-only hybrid inference execution telemetry owned by the user."
+    }
+  }
+}
