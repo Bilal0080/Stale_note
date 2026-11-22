@@ -154,6 +154,11 @@ function AppShell() {
 
   // Firebase Auth listener & gated Firestore subscriptions
   useEffect(() => {
+    if (!auth) {
+      setAuthLoading(false);
+      return;
+    }
+
     let unsubNotes: (() => void) | null = null;
     let unsubLogs: (() => void) | null = null;
 
@@ -212,6 +217,10 @@ function AppShell() {
   }, []);
 
   async function handleSignIn() {
+    if (!auth) {
+      setActiveSection('setup');
+      return;
+    }
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
@@ -220,6 +229,7 @@ function AppShell() {
   }
 
   async function handleSignOut() {
+    if (!auth) return;
     await signOut(auth);
   }
 

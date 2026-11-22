@@ -3,6 +3,7 @@ import { Check, Cpu, KeyRound, ShieldCheck } from 'lucide-react';
 import {
   firebaseConfig,
   getSavedAppCheckDebugToken,
+  isFirebaseApiKeyConfigured,
   saveCustomAppCheckDebugToken,
 } from '../lib/firebase';
 import type { HybridRuntimeDiagnostics } from '../types';
@@ -90,7 +91,11 @@ export function SetupGuideView({
               {firebaseConfig.projectId}
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Firestore DB:{' '}
+              API Key:{' '}
+              <span className="font-mono">
+                {isFirebaseApiKeyConfigured ? 'Configured' : 'Masked ("********")'}
+              </span>{' '}
+              &middot; DB:{' '}
               <span className="font-mono">{firebaseConfig.firestoreDatabaseId}</span>
             </p>
           </div>

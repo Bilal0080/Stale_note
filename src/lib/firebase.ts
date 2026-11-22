@@ -1,6 +1,11 @@
-import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  getDocFromServer,
+  type Firestore,
+} from 'firebase/firestore';
 import {
   initializeAppCheck,
   ReCaptchaEnterpriseProvider,
@@ -10,55 +15,79 @@ import { getRemoteConfig, type RemoteConfig } from 'firebase/remote-config';
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-export const app = initializeApp(firebaseConfig);
+const isPlaceholder = (value: string) =>
+  !value ||
+  value.includes('*') ||
+  value.startsWith('YOUR_') ||
+  value.startsWith('your-');
 
-// CRITICAL: Pass firestoreDatabaseId from firebase-applet-config.json
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+const rawEnvKey = (
+  (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined) ?? ''
+).trim();
+const rawJsonKey = (firebaseConfig.apiKey ?? '').trim();
+
+const resolvedApiKey = !isPlaceholder(rawEnvKey)
+  ? rawEnvKey
+  : !isPlaceholder(rawJsonKey)
+    ? rawJsonKey
+    : '';
+
+export const isFirebaseApiKeyConfigured = resolvedApiKey.length > 0;
+
+export let app: FirebaseApp | null = null;
+export let db: Firestore | null = null;
+export let auth: Auth | null = null;
+export let ai: AI | null = null;
+export let remoteConfig: RemoteConfig | null = null;
+
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Initialize Firebase AI Logic with the Gemini Developer API backend
-export const ai: AI = getAI(app, {
-  backend: new GoogleAIBackend(),
-});
-
-// Initialize Remote Config
-export const remoteConfig: RemoteConfig = getRemoteConfig(app);
-
-// Initialize App Check (uses ReCaptchaEnterpriseProvider when configured, or Debug Token in dev/hackathon mode)
 let appCheckInstance: AppCheck | null = null;
-let appCheckMode: 'recaptcha-enterprise' | 'debug-token' | 'uninitialized' = 'uninitialized';
-let appCheckDetail = 'App Check not initialized';
+let appCheckMode: 'recaptcha-enterprise' | 'debug-token' | 'uninitialized' =
+  'uninitialized';
+let appCheckDetail = isFirebaseApiKeyConfigured
+  ? 'App Check not initialized'
+  : 'Firebase Web API key is masked ("********"). Set VITE_FIREBASE_API_KEY locally to activate Firebase Auth, Firestore, App Check, Remote Config, and cloud Gemini fallback.';
 
 const STORAGE_DEBUG_TOKEN_KEY = 'slatenote_appcheck_debug_token';
 
-function initAppCheckSafe() {
+function initAppCheckSafe(firebaseApp: FirebaseApp) {
   if (typeof window === 'undefined') return;
   try {
-    const envSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
-    const configSiteKey = firebaseConfig.recaptchaSiteKey;
-    const siteKey = (envSiteKey || configSiteKey || '').trim();
+    const envSiteKey = (
+      (import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined) ?? ''
+    ).trim();
+    const configSiteKey = (firebaseConfig.recaptchaSiteKey ?? '').trim();
+    const siteKey = !isPlaceholder(envSiteKey)
+      ? envSiteKey
+      : !isPlaceholder(configSiteKey)
+        ? configSiteKey
+        : '';
 
     if (siteKey.length > 0) {
-      appCheckInstance = initializeAppCheck(app, {
+      appCheckInstance = initializeAppCheck(firebaseApp, {
         provider: new ReCaptchaEnterpriseProvider(siteKey),
         isTokenAutoRefreshEnabled: true,
       });
       appCheckMode = 'recaptcha-enterprise';
-      appCheckDetail = 'ReCaptchaEnterpriseProvider active with auto-refresh enabled.';
+      appCheckDetail =
+        'ReCaptchaEnterpriseProvider active with auto-refresh enabled.';
     } else {
-      const savedToken = window.localStorage.getItem(STORAGE_DEBUG_TOKEN_KEY);
-      const envDebugToken = import.meta.env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined;
+      const savedToken = (
+        window.localStorage.getItem(STORAGE_DEBUG_TOKEN_KEY) ?? ''
+      ).trim();
+      const envDebugToken = (
+        (import.meta.env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined) ?? ''
+      ).trim();
       const globalTarget = self as unknown as Record<string, unknown>;
-      globalTarget.FIREBASE_APPCHECK_DEBUG_TOKEN =
-        savedToken && savedToken.trim().length > 0
-          ? savedToken.trim()
-          : envDebugToken && envDebugToken.trim().length > 0
-            ? envDebugToken.trim()
-            : true;
+      globalTarget.FIREBASE_APPCHECK_DEBUG_TOKEN = !isPlaceholder(savedToken)
+        ? savedToken
+        : !isPlaceholder(envDebugToken)
+          ? envDebugToken
+          : true;
 
-      appCheckInstance = initializeAppCheck(app, {
+      appCheckInstance = initializeAppCheck(firebaseApp, {
         provider: new ReCaptchaEnterpriseProvider('debug-token-mode'),
         isTokenAutoRefreshEnabled: true,
       });
@@ -71,11 +100,44 @@ function initAppCheckSafe() {
   } catch (err) {
     appCheckMode = 'uninitialized';
     appCheckDetail =
-      err instanceof Error ? `App Check fallback: ${err.message}` : 'App Check initialization skipped.';
+      err instanceof Error
+        ? `App Check fallback: ${err.message}`
+        : 'App Check initialization skipped.';
   }
 }
 
-initAppCheckSafe();
+if (isFirebaseApiKeyConfigured) {
+  const effectiveFirebaseConfig = {
+    ...firebaseConfig,
+    apiKey: resolvedApiKey,
+  };
+  app = initializeApp(effectiveFirebaseConfig);
+  // CRITICAL: Pass firestoreDatabaseId from firebase-applet-config.json
+  db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  auth = getAuth(app);
+  ai = getAI(app, {
+    backend: new GoogleAIBackend(),
+  });
+  remoteConfig = getRemoteConfig(app);
+  initAppCheckSafe(app);
+
+  // Startup Firestore connection check (per firebase-integration-rpc reference)
+  const firestoreInstance = db;
+  void (async () => {
+    try {
+      await getDocFromServer(doc(firestoreInstance, 'test', 'connection'));
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes('the client is offline')
+      ) {
+        console.error(
+          'Please check your Firebase configuration: Firestore client is offline.'
+        );
+      }
+    }
+  })();
+}
 
 export function getAppCheckStatus(): {
   instance: AppCheck | null;
@@ -103,18 +165,6 @@ export function getSavedAppCheckDebugToken(): string {
   if (typeof window === 'undefined') return '';
   return window.localStorage.getItem(STORAGE_DEBUG_TOKEN_KEY) ?? '';
 }
-
-// Startup Firestore connection check (per firebase-integration-rpc reference)
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: Firestore client is offline.');
-    }
-  }
-}
-void testConnection();
 
 // Structured Firestore Error Handling (per error-handling-and-sdk.md)
 export enum OperationType {
@@ -151,13 +201,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid ?? null,
-      email: auth.currentUser?.email ?? null,
-      emailVerified: auth.currentUser?.emailVerified ?? null,
-      isAnonymous: auth.currentUser?.isAnonymous ?? null,
-      tenantId: auth.currentUser?.tenantId ?? null,
+      userId: auth?.currentUser?.uid ?? null,
+      email: auth?.currentUser?.email ?? null,
+      emailVerified: auth?.currentUser?.emailVerified ?? null,
+      isAnonymous: auth?.currentUser?.isAnonymous ?? null,
+      tenantId: auth?.currentUser?.tenantId ?? null,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        auth?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) ?? [],

@@ -12,9 +12,13 @@ Built for **#BuildHybridAI**, SlateNote is a local-first research and field note
 
 ## Local Setup & Judging Verification
 
-1. **Install & Run**
+1. **Install & Configure**
    ```bash
    npm install
+   cp firebase-applet-config.example.json firebase-applet-config.json
+   ```
+   Fill in your Firebase project settings in `firebase-applet-config.json` (gitignored) or set `VITE_FIREBASE_API_KEY` in `.env.local`, then start the dev server:
+   ```bash
    npm run dev
    ```
 2. **Enable Firebase AI Logic in Firebase Console**

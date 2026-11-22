@@ -54,6 +54,7 @@ export async function ensureUserProfile(
   user: User,
   preferredMode: HybridRoutingMode = 'auto'
 ): Promise<void> {
+  if (!db) return;
   const path = `users/${user.uid}`;
   try {
     const payload: Record<string, unknown> = {
@@ -88,6 +89,7 @@ export function subscribeUserNotes(
   userId: string,
   onData: (notes: Note[]) => void
 ): Unsubscribe {
+  if (!db) return () => {};
   const path = 'notes';
   const q = query(
     collection(db, path),
@@ -126,6 +128,7 @@ export function subscribeUserInferenceLogs(
   userId: string,
   onData: (logs: InferenceLog[]) => void
 ): Unsubscribe {
+  if (!db) return () => {};
   const path = 'inferenceLogs';
   const q = query(
     collection(db, path),
@@ -164,6 +167,7 @@ export async function createNoteInFirestore(
   userId: string,
   note: Pick<Note, 'id' | 'title' | 'content' | 'folder' | 'summary' | 'actionItems' | 'lastInferenceSource' | 'lastInferenceMode' | 'lastLatencyMs'>
 ): Promise<void> {
+  if (!db) return;
   const noteId = BLUEPRINT_LIMITS.ID_PATTERN.test(note.id) ? note.id : makeSafeDocId('note');
   const path = `notes/${noteId}`;
   const payload: Record<string, unknown> = {
@@ -197,6 +201,7 @@ export async function updateNoteContentInFirestore(
   noteId: string,
   updates: { title: string; content: string; folder: NoteFolder }
 ): Promise<void> {
+  if (!db) return;
   const path = `notes/${noteId}`;
   try {
     await updateDoc(doc(db, 'notes', noteId), {
@@ -220,6 +225,7 @@ export async function updateNoteSynthesisInFirestore(
     lastLatencyMs: number;
   }
 ): Promise<void> {
+  if (!db) return;
   const path = `notes/${noteId}`;
   const payload: Record<string, unknown> = {
     lastInferenceSource: updates.lastInferenceSource,
@@ -242,6 +248,7 @@ export async function updateNoteSynthesisInFirestore(
 }
 
 export async function deleteNoteInFirestore(noteId: string): Promise<void> {
+  if (!db) return;
   const path = `notes/${noteId}`;
   try {
     await deleteDoc(doc(db, 'notes', noteId));
@@ -257,6 +264,7 @@ export async function recordInferenceLogInFirestore(
   taskType: InferenceTaskType,
   result: HybridExecutionResult
 ): Promise<void> {
+  if (!db) return;
   const logId = makeSafeDocId('log');
   const path = `inferenceLogs/${logId}`;
   try {

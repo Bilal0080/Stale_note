@@ -228,6 +228,12 @@ export async function runHybridInference(
 
   const cloudModel = params.remoteConfig.cloud_fallback_model || 'gemini-2.5-flash';
 
+  if (!ai) {
+    throw new Error(
+      'firebase-api-key-missing: Firebase Web API key is currently masked ("********"). Set VITE_FIREBASE_API_KEY in .env.local or populate firebase-applet-config.json locally to run Firebase AI Logic.'
+    );
+  }
+
   const model = getGenerativeModel(ai, {
     mode: inferenceMode,
     inCloudParams: {
@@ -290,6 +296,14 @@ export function formatHybridAiError(error: unknown): {
 } {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
+
+  if (lower.includes('firebase-api-key-missing')) {
+    return {
+      title: 'Firebase Web API Key Required',
+      message: raw,
+      hint: 'Your Firebase Web API key is currently masked ("********") for public repo safety. Set VITE_FIREBASE_API_KEY in .env.local or restore your key locally in firebase-applet-config.json to run Firebase AI Logic.',
+    };
+  }
 
   if (lower.includes('only_on_device') || lower.includes('on-device') || lower.includes('language model')) {
     return {
