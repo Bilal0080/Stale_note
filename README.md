@@ -17,12 +17,12 @@ Built for **#BuildHybridAI**, SlateNote is a local-first research and field note
    npm install
    cp firebase-applet-config.example.json firebase-applet-config.json
    ```
-   Fill in your Firebase project settings in `firebase-applet-config.json` (gitignored) or set `VITE_FIREBASE_API_KEY` in `.env.local`, then start the dev server:
+   Replace `"your api key"` and `"your project id"` in `firebase-applet-config.json` (gitignored) or set `VITE_FIREBASE_API_KEY` in `.env.local`, then start the dev server:
    ```bash
    npm run dev
    ```
 2. **Enable Firebase AI Logic in Firebase Console**
-   - Open your Firebase project (`gen-lang-client-0852214747`) in the Firebase Console.
+   - Open your Firebase project in the Firebase Console.
    - Navigate to **AI Logic** and click **Get Started** to enable the Gemini Developer API backend.
 3. **App Check Debug Token**
    - When running locally without a reCAPTCHA Enterprise site key, SlateNote enables `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true`.
@@ -31,6 +31,22 @@ Built for **#BuildHybridAI**, SlateNote is a local-first research and field note
    - Use Chrome 139+ desktop.
    - Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`.
    - Restart Chrome; SlateNote detects `LanguageModel.availability()` live and executes short notes locally when Nano is ready.
+
+## Deploy to Vercel
+
+SlateNote is a Vite + React + TypeScript single-page application (use **Vercel**, not Streamlit, which is Python-only). A `vercel.json` configuration is included at the project root.
+
+1. Push this repository to GitHub/GitLab and import it in **Vercel** (Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`).
+2. Add your Firebase environment variables in **Vercel > Project Settings > Environment Variables**:
+   - `VITE_FIREBASE_API_KEY`
+   - `VITE_FIREBASE_PROJECT_ID`
+   - `VITE_FIREBASE_APP_ID`
+   - `VITE_FIREBASE_AUTH_DOMAIN`
+   - `VITE_FIREBASE_FIRESTORE_DATABASE_ID`
+   - `VITE_FIREBASE_STORAGE_BUCKET`
+   - `VITE_FIREBASE_MESSAGING_SENDER_ID`
+   - Optional: `VITE_RECAPTCHA_SITE_KEY` or `VITE_APPCHECK_DEBUG_TOKEN`
+3. In **Firebase Console > Authentication > Settings > Authorized domains**, add your deployed `*.vercel.app` domain so Google Sign-In works in production.
 
 ## License
 

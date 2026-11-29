@@ -13,26 +13,103 @@ import {
 } from 'firebase/app-check';
 import { getRemoteConfig, type RemoteConfig } from 'firebase/remote-config';
 import { getAI, GoogleAIBackend, type AI } from 'firebase/ai';
-import firebaseConfig from '../../firebase-applet-config.json';
 
-const isPlaceholder = (value: string) =>
-  !value ||
-  value.includes('*') ||
-  value.startsWith('YOUR_') ||
-  value.startsWith('your-');
+interface FirebaseAppletConfig {
+  projectId: string;
+  appId: string;
+  apiKey: string;
+  authDomain: string;
+  firestoreDatabaseId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  measurementId: string;
+  oAuthClientId: string;
+  recaptchaSiteKey: string;
+}
 
-const rawEnvKey = (
-  (import.meta.env.VITE_FIREBASE_API_KEY as string | undefined) ?? ''
-).trim();
-const rawJsonKey = (firebaseConfig.apiKey ?? '').trim();
+// Optional local config file (gitignored); falls back cleanly to VITE_FIREBASE_* env vars when absent
+const localConfigModules = import.meta.glob<{ default: Partial<FirebaseAppletConfig> }>(
+  '../../firebase-applet-config.json',
+  { eager: true }
+);
+const localConfigFile: Partial<FirebaseAppletConfig> =
+  Object.values(localConfigModules)[0]?.default ?? {};
 
-const resolvedApiKey = !isPlaceholder(rawEnvKey)
-  ? rawEnvKey
-  : !isPlaceholder(rawJsonKey)
-    ? rawJsonKey
-    : '';
+const isPlaceholder = (value: string) => {
+  const lower = value.toLowerCase();
+  return (
+    !value ||
+    value.includes('*') ||
+    lower.startsWith('your ') ||
+    lower.startsWith('your_') ||
+    lower.startsWith('your-') ||
+    lower.startsWith('my_')
+  );
+};
 
-export const isFirebaseApiKeyConfigured = resolvedApiKey.length > 0;
+function pickConfigValue(envValue: unknown, fileValue: unknown, fallback = ''): string {
+  const envStr = typeof envValue === 'string' ? envValue.trim() : '';
+  if (!isPlaceholder(envStr)) return envStr;
+  const fileStr = typeof fileValue === 'string' ? fileValue.trim() : '';
+  if (!isPlaceholder(fileStr)) return fileStr;
+  return fallback;
+}
+
+export const firebaseConfig: FirebaseAppletConfig = {
+  projectId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_PROJECT_ID,
+    localConfigFile.projectId,
+    'your project id'
+  ),
+  appId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_APP_ID,
+    localConfigFile.appId,
+    'your app id'
+  ),
+  apiKey: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_API_KEY,
+    localConfigFile.apiKey,
+    ''
+  ),
+  authDomain: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+    localConfigFile.authDomain,
+    ''
+  ),
+  firestoreDatabaseId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID,
+    localConfigFile.firestoreDatabaseId,
+    '(default)'
+  ),
+  storageBucket: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+    localConfigFile.storageBucket,
+    ''
+  ),
+  messagingSenderId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    localConfigFile.messagingSenderId,
+    ''
+  ),
+  measurementId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+    localConfigFile.measurementId,
+    ''
+  ),
+  oAuthClientId: pickConfigValue(
+    import.meta.env.VITE_FIREBASE_OAUTH_CLIENT_ID,
+    localConfigFile.oAuthClientId,
+    ''
+  ),
+  recaptchaSiteKey: pickConfigValue(
+    import.meta.env.VITE_RECAPTCHA_SITE_KEY,
+    localConfigFile.recaptchaSiteKey,
+    ''
+  ),
+};
+
+export const isFirebaseApiKeyConfigured =
+  firebaseConfig.apiKey.length > 0 && !isPlaceholder(firebaseConfig.projectId);
 
 export let app: FirebaseApp | null = null;
 export let db: Firestore | null = null;
@@ -48,22 +125,14 @@ let appCheckMode: 'recaptcha-enterprise' | 'debug-token' | 'uninitialized' =
   'uninitialized';
 let appCheckDetail = isFirebaseApiKeyConfigured
   ? 'App Check not initialized'
-  : 'Firebase Web API key is masked ("********"). Set VITE_FIREBASE_API_KEY locally to activate Firebase Auth, Firestore, App Check, Remote Config, and cloud Gemini fallback.';
+  : 'Firebase API key not set (using example placeholder "your api key"). Set VITE_FIREBASE_API_KEY or copy firebase-applet-config.example.json to firebase-applet-config.json locally to enable cloud services.';
 
 const STORAGE_DEBUG_TOKEN_KEY = 'slatenote_appcheck_debug_token';
 
 function initAppCheckSafe(firebaseApp: FirebaseApp) {
   if (typeof window === 'undefined') return;
   try {
-    const envSiteKey = (
-      (import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined) ?? ''
-    ).trim();
-    const configSiteKey = (firebaseConfig.recaptchaSiteKey ?? '').trim();
-    const siteKey = !isPlaceholder(envSiteKey)
-      ? envSiteKey
-      : !isPlaceholder(configSiteKey)
-        ? configSiteKey
-        : '';
+    const siteKey = firebaseConfig.recaptchaSiteKey;
 
     if (siteKey.length > 0) {
       appCheckInstance = initializeAppCheck(firebaseApp, {
@@ -107,12 +176,7 @@ function initAppCheckSafe(firebaseApp: FirebaseApp) {
 }
 
 if (isFirebaseApiKeyConfigured) {
-  const effectiveFirebaseConfig = {
-    ...firebaseConfig,
-    apiKey: resolvedApiKey,
-  };
-  app = initializeApp(effectiveFirebaseConfig);
-  // CRITICAL: Pass firestoreDatabaseId from firebase-applet-config.json
+  app = initializeApp(firebaseConfig);
   db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
   auth = getAuth(app);
   ai = getAI(app, {
@@ -218,5 +282,3 @@ export function handleFirestoreError(
   console.error('Firestore Error:', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-export { firebaseConfig };

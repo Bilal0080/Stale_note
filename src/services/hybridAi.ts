@@ -230,7 +230,7 @@ export async function runHybridInference(
 
   if (!ai) {
     throw new Error(
-      'firebase-api-key-missing: Firebase Web API key is currently masked ("********"). Set VITE_FIREBASE_API_KEY in .env.local or populate firebase-applet-config.json locally to run Firebase AI Logic.'
+      'firebase-api-key-missing: Replace the example "your api key" placeholder by setting VITE_FIREBASE_API_KEY in .env.local or copying firebase-applet-config.example.json to firebase-applet-config.json locally.'
     );
   }
 
@@ -301,7 +301,7 @@ export function formatHybridAiError(error: unknown): {
     return {
       title: 'Firebase Web API Key Required',
       message: raw,
-      hint: 'Your Firebase Web API key is currently masked ("********") for public repo safety. Set VITE_FIREBASE_API_KEY in .env.local or restore your key locally in firebase-applet-config.json to run Firebase AI Logic.',
+      hint: 'No Firebase Web API key is set yet (example placeholder: "your api key"). Set VITE_FIREBASE_API_KEY in .env.local or copy firebase-applet-config.example.json to firebase-applet-config.json locally.',
     };
   }
 

@@ -1,12 +1,12 @@
 {
-  "projectId": "your-firebase-project-id",
-  "appId": "1:********:web:****************",
-  "apiKey": "********",
-  "authDomain": "your-firebase-project-id.firebaseapp.com",
+  "projectId": "your project id",
+  "appId": "your app id",
+  "apiKey": "your api key",
+  "authDomain": "your-project-id.firebaseapp.com",
   "firestoreDatabaseId": "(default)",
-  "storageBucket": "your-firebase-project-id.firebasestorage.app",
-  "messagingSenderId": "********",
+  "storageBucket": "your-project-id.firebasestorage.app",
+  "messagingSenderId": "your messaging sender id",
   "measurementId": "",
-  "oAuthClientId": "********.apps.googleusercontent.com",
-  "recaptchaSiteKey": "********"
+  "oAuthClientId": "your oauth client id",
+  "recaptchaSiteKey": "your recaptcha site key"
 }

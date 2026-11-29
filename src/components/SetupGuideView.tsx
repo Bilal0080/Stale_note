@@ -93,7 +93,7 @@ export function SetupGuideView({
             <p className="text-xs text-slate-600 leading-relaxed">
               API Key:{' '}
               <span className="font-mono">
-                {isFirebaseApiKeyConfigured ? 'Configured' : 'Masked ("********")'}
+                {isFirebaseApiKeyConfigured ? 'Configured' : 'Not set (example: "your api key")'}
               </span>{' '}
               &middot; DB:{' '}
               <span className="font-mono">{firebaseConfig.firestoreDatabaseId}</span>
